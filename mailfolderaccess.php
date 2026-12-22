@@ -11,6 +11,7 @@ class mailfolderaccess extends rcube_plugin
     private $rc;
     private $folder_names;
     private $hide_name;
+    private $purging_expired = false;
     private $recovery_move = false;
 
     public function init()
@@ -86,6 +87,10 @@ class mailfolderaccess extends rcube_plugin
 
         if (!$is_admin) {
             $this->redirect_hidden_mailbox_request();
+        }
+
+        if ($this->rc->user) {
+            $this->purge_expired_hide_messages();
         }
 
         return $args;
@@ -213,7 +218,9 @@ class mailfolderaccess extends rcube_plugin
         $delimiter = (string) $this->rc->get_storage()->get_hierarchy_delimiter();
 
         if ($this->is_hide_folder($folder, $delimiter)) {
-            $args['abort'] = true;
+            if (!$this->purging_expired) {
+                $args['abort'] = true;
+            }
             return $args;
         }
 
@@ -471,6 +478,54 @@ class mailfolderaccess extends rcube_plugin
         $delimiter = (string) $this->rc->get_storage()->get_hierarchy_delimiter();
         $folder = $_POST['_mbox'] ?? $_GET['_mbox'] ?? $this->rc->get_storage()->get_folder();
         return is_string($folder) && $this->is_hide_folder($folder, $delimiter);
+    }
+
+    /** Delete messages older than 30 days from all active moderation folders. */
+    private function purge_expired_hide_messages()
+    {
+        $storage = $this->rc->get_storage();
+        if (!method_exists($storage, 'is_connected') || !$storage->is_connected()) {
+            return;
+        }
+
+        $last = (int) ($_SESSION['mailfolderaccess_last_purge'] ?? 0);
+        if ($last && gmdate('Y-m-d', $last) === gmdate('Y-m-d')) {
+            return;
+        }
+
+        $delimiter = (string) $storage->get_hierarchy_delimiter();
+        $cutoff = gmdate('j-M-Y', time() - (30 * 86400));
+        $complete = true;
+        $this->purging_expired = true;
+
+        try {
+            foreach ($this->configured_folders() as $parent) {
+                $hide = $this->child_folder($parent, $delimiter, $this->hide_name());
+                if (!$storage->folder_exists($hide, false)) {
+                    continue;
+                }
+
+                $expired = $storage->search_once($hide, 'BEFORE ' . $cutoff);
+                if ($expired === false || $expired instanceof PEAR_Error) {
+                    $complete = false;
+                    continue;
+                }
+
+                if (is_object($expired) && method_exists($expired, 'count')
+                    && $expired->count() > 0
+                    && !$storage->delete_message($expired, $hide)) {
+                    $complete = false;
+                }
+            }
+        } catch (Throwable $e) {
+            $complete = false;
+        } finally {
+            $this->purging_expired = false;
+        }
+
+        if ($complete) {
+            $_SESSION['mailfolderaccess_last_purge'] = time();
+        }
     }
 
     private function update_admin_mode_from_request()
