@@ -267,6 +267,15 @@ class mailfolderaccess extends rcube_plugin
             $expected = $this->hide_for_parent($source, $delimiter);
             if ($expected === null || !$this->same_folder($target, $expected)) {
                 $args['abort'] = true;
+            } elseif ($this->rc->action === 'move'
+                && ($_POST['_mailfolderaccess_delete'] ?? '') === '1'
+                && ($_POST['_mbox'] ?? null) === $source
+                && ($_POST['_target_mbox'] ?? null) === $target) {
+                // Only change the success label for this request. Roundcube
+                // still decides whether the IMAP operation succeeded.
+                $this->rc->load_language(null, [], [
+                    'messagemoved' => $this->rc->gettext('messagedeleted'),
+                ]);
             }
 
             return $args;
