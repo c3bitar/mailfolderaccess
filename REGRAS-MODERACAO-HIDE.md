@@ -27,12 +27,13 @@ Para o usuário, a ação continua sendo apresentada como exclusão. A mensagem 
 - Nenhuma mensagem pode ser apagada pelo sistema. Não deve existir expurgo automático, tarefa agendada de exclusão ou limpeza por sessão.
 - A exclusão manual deve ficar indisponível dentro da Hide e ser bloqueada no servidor.
 - Mensagens na Hide permanecem para revisão e treinamento até uma futura regra de remoção ser confirmada. Recuperar uma mensagem é uma movimentação para outra pasta, não uma exclusão.
-- Mensagens podem ser movidas entre pastas Hide. Para voltar a uma pasta comum, é necessário usar a recuperação administrativa e confirmar a senha da conta de e-mail.
+- Mensagens podem ser movidas entre pastas Hide. Para voltar a uma pasta comum, é necessário usar a recuperação administrativa e confirmar novamente a senha da conta de e-mail do administrador que liberou o acesso. A senha da caixa em revisão não substitui a senha administrativa.
 
 ## Visibilidade e avisos
 
 - Usuários comuns não devem ver as pastas Hide nem receber avisos que revelem seu nome.
-- O administrador autorizado acessa as pastas Hide pelo modo administrativo (`?admin`).
+- Ao abrir `?admin`, o administrador informa seu e-mail autorizado e sua senha. A validação preserva a caixa que já estava aberta e mostra somente as pastas Hide dela.
+- Para encerrar o acesso, use **Sair do modo administrativo** ou `?admin=off`. O acesso expira após 15 minutos e a sessão normal da caixa continua aberta.
 - No topo das quatro caixas, o usuário deve ver um aviso informando que mensagens com mais de 30 dias serão excluídas permanentemente.
 - Para o usuário, **Apagar** continua significando exclusão. Na prática, o sistema move a mensagem para a Hide e não a apaga.
 

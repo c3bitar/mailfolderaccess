@@ -1,16 +1,18 @@
 <?php
 
 require_once __DIR__ . '/Moderation.php';
+require_once __DIR__ . '/AdminAccess.php';
 
 /**
  * Roundcube plugin for the Indesejados, Spam, Phishing and Lixeira folders.
- * Hide folders are shown only to allowlisted Roundcube users in admin mode.
+ * An allowlisted administrator can unlock Hide for the current mailbox.
  */
 class mailfolderaccess extends rcube_plugin
 {
     use MailFolderModeration;
+    use MailFolderAdminAccess;
 
-    public $task = 'mail|settings';
+    public $task = 'mail|settings|login';
 
     private $rc;
     private $folder_names;
@@ -20,6 +22,10 @@ class mailfolderaccess extends rcube_plugin
     public function init()
     {
         $this->rc = rcmail::get_instance();
+        if ($this->rc->task === 'login') {
+            $this->add_hook('loginform_content', [$this, 'admin_login_hint']);
+            return;
+        }
         $this->add_texts('localization/', true);
         $this->include_script('mailfolderaccess.js');
         $this->include_stylesheet('mailfolderaccess.css');
@@ -54,18 +60,23 @@ class mailfolderaccess extends rcube_plugin
         $this->add_hook('message_move', [$this, 'message_move']);
     }
 
-    /**
-     * Process the explicit ?admin toggle and deny direct UI requests to a Hide
-     * mailbox when the current Roundcube login is not an allowed administrator.
-     */
+    /** Roundcube has authenticated the mailbox and checked the request token. */
     public function on_ready($args)
     {
-        $was_admin = $this->is_admin_mode();
-        $this->update_admin_mode_from_request();
+        $this->handle_admin_access($args);
         $is_admin = $this->is_admin_mode();
 
-        if (isset($_GET['admin']) && $is_admin) {
-            $this->ensure_hide_folders();
+        if ($is_admin) {
+            // The administrative folder list must never enter a shared user cache.
+            $this->rc->get_storage()->set_caching(false);
+            // Expand only the four relevant branches without saving new user preferences.
+            $collapsed = (string) $this->rc->config->get('collapsed_folders');
+            foreach ($this->configured_folders() as $parent) {
+                $collapsed = str_replace('&' . rawurlencode($parent) . '&', '&', $collapsed);
+            }
+            $this->rc->config->set('collapsed_folders', $collapsed);
+        } else {
+            $this->redirect_hidden_mailbox_request();
         }
 
         $folder_key = hash(
@@ -88,16 +99,8 @@ class mailfolderaccess extends rcube_plugin
             return $args;
         }
 
-        if ($was_admin !== $is_admin) {
-            $this->rc->get_storage()->clear_cache('mailboxes');
-        }
-
         if ($this->rc->user && $args['task'] === 'mail') {
             $args = $this->route_moderation_request($args);
-        }
-
-        if (!$is_admin) {
-            $this->redirect_hidden_mailbox_request();
         }
 
         return $args;
@@ -269,7 +272,7 @@ class mailfolderaccess extends rcube_plugin
             || !$this->is_admin_mode()
             || !$this->is_hide_folder($source, $delimiter)
             || !$this->is_valid_recovery_target($target, $delimiter)
-            || !$this->verify_roundcube_password($password)) {
+            || !$this->verify_admin_credentials($_SESSION['mailfolderaccess_admin']['login'], $password)) {
             $this->rc->output->command(
                 'display_message',
                 $this->gettext('recovery_denied'),
@@ -319,21 +322,6 @@ class mailfolderaccess extends rcube_plugin
         $this->rc->output->send('plugin');
     }
 
-    private function verify_roundcube_password($password)
-    {
-        if ($password === '' || empty($_SESSION['password'])) {
-            return false;
-        }
-
-        try {
-            $stored = $this->rc->decrypt((string) $_SESSION['password']);
-        } catch (Throwable $e) {
-            return false;
-        }
-
-        return is_string($stored) && $stored !== '' && hash_equals($stored, $password);
-    }
-
     private function set_client_environment($admin)
     {
         $storage = $this->rc->get_storage();
@@ -356,6 +344,11 @@ class mailfolderaccess extends rcube_plugin
         $this->rc->output->set_env('mailfolderaccess_hide_map', $hide_folders);
         $this->rc->output->set_env('mailfolderaccess_delimiter', $delimiter);
         $this->rc->output->set_env('mailfolderaccess_admin_mode', (bool) $admin);
+        if ($admin) {
+            $this->rc->output->set_env('mailfolderaccess_exit_admin', $this->gettext('exit_admin'));
+            $this->rc->output->set_env('mailfolderaccess_admin_seconds',
+                max(0, $_SESSION['mailfolderaccess_admin']['expires'] - time()));
+        }
         $this->rc->output->set_env('mailfolderaccess_is_hide', $is_hide);
         $this->rc->output->set_env('mailfolderaccess_moderated', $is_moderated);
         $this->rc->output->set_env(
@@ -433,35 +426,6 @@ class mailfolderaccess extends rcube_plugin
         $delimiter = (string) $this->rc->get_storage()->get_hierarchy_delimiter();
         $folder = $_POST['_mbox'] ?? $_GET['_mbox'] ?? $this->rc->get_storage()->get_folder();
         return is_string($folder) && $this->is_hide_folder($folder, $delimiter);
-    }
-
-    private function update_admin_mode_from_request()
-    {
-        if (!array_key_exists('admin', $_GET)) {
-            return;
-        }
-
-        $login = $this->current_login();
-        $value = strtolower(trim((string) $_GET['admin']));
-        $turn_off = in_array($value, ['0', 'off', 'false', 'no'], true);
-
-        if ($turn_off || !$this->is_allowed_admin($login)) {
-            unset($_SESSION['mailfolderaccess_admin']);
-            return;
-        }
-
-        $_SESSION['mailfolderaccess_admin'] = $login;
-    }
-
-    private function is_admin_mode()
-    {
-        $login = $this->current_login();
-        if ($login === '' || !$this->is_allowed_admin($login)) {
-            return false;
-        }
-
-        return strtolower((string) ($_SESSION['mailfolderaccess_admin'] ?? ''))
-            === strtolower($login);
     }
 
     private function current_login()
@@ -802,25 +766,28 @@ class mailfolderaccess extends rcube_plugin
             }
         }
 
-        $storage->clear_cache('mailboxes');
+        $storage->clear_cache('mailboxes', true);
         return $complete;
     }
 
     /** Prevent direct Roundcube mailbox URLs from opening a hidden folder. */
     private function redirect_hidden_mailbox_request()
     {
-        $requested = $_POST['_mbox'] ?? $_GET['_mbox'] ?? $_REQUEST['_mbox'] ?? null;
-        if (!is_string($requested) || !$this->is_hide_folder(
-            $requested,
-            (string) $this->rc->get_storage()->get_hierarchy_delimiter()
-        )) {
-            return;
+        $delimiter = (string) $this->rc->get_storage()->get_hierarchy_delimiter();
+        $folders = [$_GET['_mbox'] ?? '', $_POST['_mbox'] ?? ''];
+        if (isset($_GET['_uid']) || isset($_POST['_uid'])) {
+            // Roundcube also accepts UIDs containing a mailbox in search results.
+            $folders = array_merge($folders, array_keys(rcmail_action::get_uids()));
         }
-
-        $_GET['_mbox'] = 'INBOX';
-        $_REQUEST['_mbox'] = 'INBOX';
-        if (isset($_POST['_mbox'])) {
-            $_POST['_mbox'] = 'INBOX';
+        if (isset($_SESSION['mbox']) && $this->is_hide_folder($_SESSION['mbox'], $delimiter)) {
+            $_SESSION['mbox'] = 'INBOX';
+        }
+        foreach ($folders as $folder) {
+            if (is_string($folder) && $this->is_hide_folder($folder, $delimiter)) {
+                // Never retarget a request carrying message UIDs to another mailbox.
+                $this->rc->output->redirect(['_task' => 'mail', '_mbox' => 'INBOX'], 0);
+                return;
+            }
         }
     }
 }

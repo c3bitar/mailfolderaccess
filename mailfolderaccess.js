@@ -267,5 +267,24 @@
 
     rcmail.addEventListener('init', function () {
         installGuards();
+        if (!rcmail.env.mailfolderaccess_admin_mode || rcmail.is_framed()) return;
+
+        var folders = document.getElementById('mailboxlist');
+        if (folders) {
+            var exit = document.createElement('a');
+            exit.id = 'mailfolderaccess-exit';
+            exit.href = '?admin=off';
+            exit.textContent = rcmail.env.mailfolderaccess_exit_admin;
+            folders.before(exit);
+        }
+
+        // Refresh the view when the server-side grant expires. A stale tab must
+        // never revoke a newer authorization from another tab.
+        var remaining = Number(rcmail.env.mailfolderaccess_admin_seconds);
+        if (Number.isFinite(remaining) && (folders || currentFolderIsHide())) {
+            window.setTimeout(function () {
+                window.location.replace('?_task=mail&_mbox=INBOX');
+            }, (remaining + 1) * 1000);
+        }
     });
 })();

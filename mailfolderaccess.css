@@ -55,3 +55,68 @@ body.mailfolderaccess-hide-active .toolbar .button.expunge {
     gap: 0.5rem;
     margin-top: 1rem;
 }
+
+.mailfolderaccess-admin {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #f3f6f8;
+    color: #223442;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.mailfolderaccess-admin main {
+    width: min(24rem, 100% - 5rem);
+    padding: 1.75rem;
+    background: white;
+    border: 1px solid #d7e0e6;
+    border-radius: 0.75rem;
+    box-shadow: 0 0.5rem 2rem #203d5110;
+}
+
+.mailfolderaccess-admin h1 {
+    font-size: 1.45rem;
+    margin: 0;
+}
+
+.mailfolderaccess-admin strong {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.mailfolderaccess-admin [role="alert"] {
+    color: #a41e28;
+}
+
+.mailfolderaccess-admin input,
+.mailfolderaccess-admin button {
+    display: block;
+    width: 100%;
+    font: inherit;
+    margin: 0.3rem 0 1rem;
+    border-radius: 0.3rem;
+    border: 1px solid #a3b3bf;
+    padding: 0.6rem;
+    box-sizing: border-box;
+}
+
+.mailfolderaccess-admin button {
+    cursor: pointer;
+    background: #006d80;
+    border-color: #006d80;
+    color: white;
+}
+
+.mailfolderaccess-admin a,
+#mailfolderaccess-exit {
+    display: block;
+    color: #006479;
+    text-align: center;
+    text-decoration: underline;
+}
+
+#mailfolderaccess-exit {
+    background: #e1f5fa;
+    padding: 0.65rem 0.4rem;
+}

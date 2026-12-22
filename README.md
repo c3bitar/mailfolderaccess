@@ -1,6 +1,6 @@
 # MailFolderAccess para Roundcube
 
-Plugin para exibir as pastas IMAP **Indesejados**, **Spam**, **Phishing** e **Lixeira**. Cada uma recebe uma subpasta IMAP real chamada **Hide**. As subpastas Hide só aparecem no Roundcube para uma conta administrativa autorizada e depois de abrir o webmail com `?admin`.
+Plugin para exibir as pastas IMAP **Indesejados**, **Spam**, **Phishing** e **Lixeira**. Cada uma recebe uma subpasta IMAP real chamada **Hide**. As subpastas Hide só aparecem no Roundcube após a autenticação de um administrador em `?admin`. A caixa de e-mail aberta continua a mesma.
 
 Na primeira sessão, o plugin cria pastas ausentes, assina as quatro pastas principais e cria as subpastas Hide sem assinatura. Mensagens não são movidas nem apagadas durante essa preparação.
 
@@ -17,21 +17,26 @@ Instale o [MailClassification](https://github.com/c3bitar/mailclassification) co
 
 Ao concluir a exclusão manual com sucesso, a interface mostra **“Mensagem(s) excluída(s) com sucesso”**.
 
-Na primeira abertura ou atualização diária do correio em cada sessão, o webmail processa em segundo plano as mensagens com mais de 30 dias de acordo com a data interna IMAP. A rotina usa `BEFORE` e o corte diário em UTC. Cada lote consulta até quatro mensagens por vez. A rotina não apaga mensagens. As pastas Hide mantêm as mensagens para revisão e treinamento. A movimentação entre Hide exige o modo administrativo e a recuperação para uma pasta comum exige também a senha da conta.
+Na primeira abertura ou atualização diária do correio em cada sessão, o webmail processa em segundo plano as mensagens com mais de 30 dias de acordo com a data interna IMAP. A rotina usa `BEFORE` e o corte diário em UTC. Cada lote consulta até quatro mensagens por vez. A rotina não apaga mensagens. As pastas Hide mantêm as mensagens para revisão e treinamento. A movimentação entre Hide exige o modo administrativo e a recuperação para uma pasta comum exige também a senha do administrador que liberou o acesso.
 
-O plugin bloqueia a exclusão manual, a renomeação/exclusão das pastas moderadas e movimentos de Hide para pastas comuns, tanto nos botões como nos hooks do Roundcube. Mensagens podem ser movidas entre pastas Hide por uma conta em modo administrativo. A única forma de restaurar uma mensagem para uma pasta comum é **Recuperar da Hide**: selecione as mensagens, escolha a pasta e confirme a senha atual da conta de e-mail. A senha é comparada com a credencial cifrada já mantida na sessão Roundcube e não é gravada no `.env`.
+O plugin bloqueia a exclusão manual, a renomeação/exclusão das pastas moderadas e movimentos de Hide para pastas comuns, tanto nos botões como nos hooks do Roundcube. Mensagens podem ser movidas entre pastas Hide por uma conta em modo administrativo. A única forma de restaurar uma mensagem para uma pasta comum é **Recuperar da Hide**: selecione as mensagens, escolha a pasta e confirme de novo a senha da conta administrativa que liberou a revisão. O servidor valida a senha diretamente no IMAP a cada recuperação.
 
-O bloqueio de movimentos e exclusões depende dos hooks `message_move` e `message_delete`, adicionados ao Roundcube 1.7. Use Roundcube 1.7 ou superior e PHP 8.1 ou superior. A senha de recuperação exige uma sessão Roundcube que tenha a senha IMAP disponível; autenticação OAuth sem senha em sessão falha de forma fechada.
+O bloqueio de movimentos e exclusões depende dos hooks `message_move` e `message_delete`, adicionados ao Roundcube 1.7. Use Roundcube 1.7 ou superior e PHP 8.1 ou superior. Para a verificação administrativa é necessário um servidor IMAP fixo em `imap_host` com `ssl://`, `imaps://` ou `tls://`, certificado válido e autenticação por senha. A conexão administrativa usa `imap_conn_options` e exige a validação do certificado e do nome do servidor.
 
 ## Autorização
 
-O Roundcube não oferece um papel global de administrador para plugins. O acesso é autorizado pelo login exato usado no Roundcube. O valor inicial está em `.env`:
+1. Entre na caixa de e-mail que deseja revisar e abra `?admin` no mesmo navegador. Se ainda não houver sessão, o primeiro formulário é o login da caixa a revisar.
+2. Na tela **Acesso administrativo**, confira a caixa indicada e digite o e-mail e a senha do administrador autorizado.
+3. Após a validação, abra **Hide** sob Lixo Eletrônico, Spam, Phishing ou Lixeira. A consulta usa a conexão da caixa original. A conexão de validação do administrador é encerrada imediatamente.
+4. Use **Sair do modo administrativo** ou `?admin=off` ao concluir. A caixa continua conectada. O acesso vale para as abas da mesma sessão por até 15 minutos, sem renovação automática.
+
+O login do administrador deve estar na lista configurada no servidor. Exemplo de configuração no `.env`
 
 ```dotenv
 MAILFOLDERACCESS_ADMIN_USERS=contato@carlosmichel.net
 ```
 
-O plugin também aceita vários logins separados por vírgula. A sessão administrativa fica vinculada ao login autenticado e é revalidada em cada requisição. `?admin` ativa o modo; `?admin=off` o desativa. Uma conta fora da lista não consegue ativá-lo.
+O plugin também aceita vários logins separados por vírgula. A autorização fica vinculada à sessão, à caixa aberta e ao administrador autenticado. A cada requisição o servidor verifica o prazo e a lista de administradores. O plugin não grava a senha administrativa no arquivo de configuração nem na sessão. A verificação respeita o bloqueio de login do Roundcube e limita falhas por caixa.
 
 O plugin lê primeiro a variável de ambiente `MAILFOLDERACCESS_ADMIN_USERS`, depois o arquivo `.env` ao lado do plugin e, por último, a opção `mailfolderaccess_admin_users` na configuração Roundcube. Pode-se indicar um arquivo alternativo com `MAILFOLDERACCESS_ENV_FILE` ou `mailfolderaccess_env_file`.
 
@@ -66,7 +71,7 @@ Copie a pasta `mailfolderaccess` para o diretório `plugins` do Roundcube e mant
 $config['plugins'][] = 'mailfolderaccess';
 ```
 
-Use `?admin` na URL do webmail para ativar o modo administrativo. Para sair, abra `?admin=off`. A primeira ativação cria as pastas ausentes e atualiza a lista de pastas.
+Abra `?admin` e siga o fluxo de autorização acima. A primeira ativação cria as pastas ausentes e atualiza a lista de pastas.
 
 ## Licença
 
