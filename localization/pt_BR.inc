@@ -3,7 +3,7 @@
 $labels = [
     'pluginname' => 'Acesso às pastas do webmail',
     'recover' => 'Recuperar da Hide',
-    'moderation_notice' => 'Esta caixa possui função de moderação de lixo eletrônico. As mensagens apagadas ficam em uma área reservada por até 30 dias e são excluídas automaticamente.',
+    'moderation_notice' => 'Esta caixa possui função de moderação de lixo eletrônico. As mensagens com mais de 30 dias são excluídas automaticamente.',
     'hide_notice' => 'Esta é uma pasta reservada de moderação. Mensagens ficam aqui por até 30 dias e são apagadas automaticamente. Só podem ser movidas entre pastas Hide; para recuperar, use a ação Recuperar e confirme a senha da conta de e-mail.',
     'delete_notice' => 'Esta caixa possui função de moderação de lixo eletrônico. Ao apagar, a mensagem será movida para uma área reservada e excluída permanentemente após 30 dias. Continuar?',
     'mixed_delete_notice' => 'A seleção pode incluir mensagens de caixas de moderação. Ao apagar, essas mensagens irão para áreas reservadas e serão apagadas após 30 dias. Continuar?',
