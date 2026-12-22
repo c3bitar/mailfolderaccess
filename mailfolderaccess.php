@@ -744,6 +744,18 @@ class mailfolderaccess extends rcube_plugin
         return false;
     }
 
+    /** Whether this is one of the public moderation folders. */
+    private function is_public_moderation_folder($folder)
+    {
+        foreach ($this->configured_folders() as $parent) {
+            if ($this->same_folder($folder, $parent)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function is_descendant_folder($folder, $parent, $delimiter)
     {
         if ($delimiter === '') {
