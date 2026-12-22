@@ -140,11 +140,10 @@ class mailfolderaccess extends rcube_plugin
         $folders = array_values(array_filter(
             $folders,
             function ($folder) use ($delimiter, $admin) {
-                return $this->is_managed_folder(
-                    (string) $folder,
-                    $delimiter,
-                    $admin
-                ) || !$this->is_hide_folder((string) $folder, $delimiter);
+                $folder = (string) $folder;
+                return $this->is_managed_folder($folder, $delimiter, $admin)
+                    || (!$this->is_hide_folder($folder, $delimiter)
+                        && ($admin || !$this->is_legacy_trash_folder($folder, $delimiter)));
             }
         ));
 
@@ -603,6 +602,11 @@ class mailfolderaccess extends rcube_plugin
             return $this->folder_names;
         }
 
+        $trash = (string) $this->rc->config->get('trash_mbox', 'Trash');
+        if ($trash === '') {
+            $trash = 'Trash';
+        }
+
         $this->folder_names = [
             (string) $this->rc->config->get(
                 'mailfolderaccess_unwanted_folder',
@@ -616,10 +620,7 @@ class mailfolderaccess extends rcube_plugin
                 'mailfolderaccess_phishing_folder',
                 'Phishing'
             ),
-            (string) $this->rc->config->get(
-                'mailfolderaccess_trash_folder',
-                'Lixeira'
-            ),
+            $trash,
         ];
 
         return $this->folder_names;
@@ -645,7 +646,8 @@ class mailfolderaccess extends rcube_plugin
             }
         }
 
-        return $admin && $this->is_hide_folder($folder, $delimiter);
+        return $admin && ($this->is_hide_folder($folder, $delimiter)
+            || $this->is_legacy_trash_folder($folder, $delimiter));
     }
 
     private function is_valid_recovery_target($folder, $delimiter)
@@ -684,7 +686,13 @@ class mailfolderaccess extends rcube_plugin
 
     private function is_hide_folder($folder, $delimiter)
     {
-        foreach ($this->configured_folders() as $parent) {
+        $parents = $this->configured_folders();
+        $legacy_trash = $this->legacy_trash_folder();
+        if ($legacy_trash !== null) {
+            $parents[] = $legacy_trash;
+        }
+
+        foreach ($parents as $parent) {
             $hide = $this->child_folder($parent, $delimiter, $this->hide_name());
             if ($this->same_folder($folder, $hide)
                 || $this->is_descendant_folder($folder, $hide, $delimiter)) {
@@ -693,6 +701,33 @@ class mailfolderaccess extends rcube_plugin
         }
 
         return false;
+    }
+
+    /** The previous plugin version created this extra parent instead of trash_mbox. */
+    private function legacy_trash_folder()
+    {
+        $legacy = (string) $this->rc->config->get(
+            'mailfolderaccess_trash_folder',
+            'Lixeira'
+        );
+        $trash = (string) $this->rc->config->get('trash_mbox', 'Trash');
+
+        if ($legacy === '' || $trash === '' || $this->same_folder($legacy, $trash)) {
+            return null;
+        }
+
+        return $legacy;
+    }
+
+    private function is_legacy_trash_folder($folder, $delimiter)
+    {
+        $legacy = $this->legacy_trash_folder();
+        if ($legacy === null) {
+            return false;
+        }
+
+        return $this->same_folder($folder, $legacy)
+            || $this->is_descendant_folder($folder, $legacy, $delimiter);
     }
 
     private function is_protected_folder($folder, $delimiter)
@@ -739,7 +774,9 @@ class mailfolderaccess extends rcube_plugin
                 continue;
             }
 
-            if ($this->is_hide_folder((string) ($folder['id'] ?? ''), $delimiter)) {
+            $folder_id = (string) ($folder['id'] ?? '');
+            if ($this->is_hide_folder($folder_id, $delimiter)
+                || $this->is_legacy_trash_folder($folder_id, $delimiter)) {
                 unset($folders[$key]);
                 continue;
             }

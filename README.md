@@ -6,7 +6,7 @@ Na primeira sessão, o plugin cria pastas ausentes, assina as quatro pastas prin
 
 ## Moderação e retenção
 
-Ao apagar uma mensagem em **Indesejados**, **Spam**, **Phishing** ou **Lixeira**, o Roundcube pede confirmação e move a mensagem para o Hide correspondente. O aviso informa que a mensagem ainda não foi apagada e será removida depois do prazo.
+Ao apagar uma mensagem em **Indesejados**, **Spam**, **Phishing** ou na lixeira padrão do Roundcube, o Roundcube pede confirmação e move a mensagem para a pasta reservada correspondente. O aviso ao usuário informa que a mensagem foi excluída permanentemente; a cópia de moderação permanece disponível para recuperação administrativa.
 
 Mensagens nas pastas Hide não são apagadas automaticamente. Elas são mantidas até que um administrador as recupere com a senha da conta; mensagens podem ser movidas somente entre pastas Hide.
 
@@ -36,13 +36,12 @@ Também é possível carregar o `.env` no ambiente do processo PHP ou no `env_fi
 
 ## Pastas
 
-Por padrão, os nomes IMAP são Indesejados, Spam, Phishing e Lixeira. Se o servidor usa outros nomes reais, ajuste-os na configuração Roundcube:
+Por padrão, os nomes IMAP são Indesejados, Spam, Phishing e o valor de `trash_mbox` do Roundcube (normalmente `Trash`, exibido como “Lixeira”). O plugin usa a lixeira padrão e não cria um mailbox `Lixeira` separado. Se o servidor usa outros nomes para as três pastas de moderação, ajuste-os na configuração Roundcube:
 
 ```php
 $config['mailfolderaccess_unwanted_folder'] = 'Indesejados';
 $config['mailfolderaccess_spam_folder'] = 'Spam';
 $config['mailfolderaccess_phishing_folder'] = 'Phishing';
-$config['mailfolderaccess_trash_folder'] = 'Lixeira';
 $config['mailfolderaccess_hide_name'] = 'Hide';
 ```
 
