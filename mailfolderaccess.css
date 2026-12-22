@@ -1,0 +1,48 @@
+.mailfolderaccess-notice {
+    margin: 0;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border-color, #c8c8c8);
+    background: var(--notice-background, #fff7dc);
+    color: var(--text-color, #333);
+    line-height: 1.45;
+}
+
+.mailfolderaccess-recover {
+    display: none !important;
+}
+
+.mailfolderaccess-recover.mailfolderaccess-visible {
+    display: inline-flex !important;
+}
+
+.mailfolderaccess-password-dialog {
+    width: min(28rem, calc(100vw - 2rem));
+    max-width: none;
+    padding: 1.25rem;
+    border: 1px solid var(--border-color, #c8c8c8);
+    border-radius: 0.35rem;
+    color: var(--text-color, #333);
+    background: var(--body-bg, #fff);
+}
+
+.mailfolderaccess-password-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.mailfolderaccess-password-form label,
+.mailfolderaccess-password-form input {
+    display: block;
+    width: 100%;
+}
+
+.mailfolderaccess-password-form input {
+    box-sizing: border-box;
+    margin-top: 0.65rem;
+}
+
+.mailfolderaccess-password-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
