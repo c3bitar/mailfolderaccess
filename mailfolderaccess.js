@@ -150,6 +150,30 @@
     function installGuards() {
         if (rcmail._mailfolderaccess_guards) return;
 
+        // The Delete control intentionally moves moderated messages to Hide.
+        // Roundcube's move endpoint reports that as "messagemoved", so change
+        // only the success toast belonging to this Delete flow.
+        var originalDisplayMessage = rcmail.display_message;
+        if (typeof originalDisplayMessage === 'function' &&
+            !rcmail._mailfolderaccess_display_message_wrapped) {
+            rcmail.display_message = function (message, type, timeout, key) {
+                var isMoveSuccess = message === 'messagemoved' ||
+                    message === 'messagemovedtotrash';
+
+                if (this._mailfolderaccess_delete_toast_pending && isMoveSuccess) {
+                    message = 'messagedeleted';
+                    this._mailfolderaccess_delete_toast_pending = false;
+                    window.clearTimeout(this._mailfolderaccess_delete_toast_timeout);
+                } else if (this._mailfolderaccess_delete_toast_pending && type === 'error') {
+                    this._mailfolderaccess_delete_toast_pending = false;
+                    window.clearTimeout(this._mailfolderaccess_delete_toast_timeout);
+                }
+
+                return originalDisplayMessage.call(this, message, type, timeout, key);
+            };
+            rcmail._mailfolderaccess_display_message_wrapped = true;
+        }
+
         var originalDelete = rcmail.delete_messages;
         if (typeof originalDelete === 'function') {
             rcmail.delete_messages = function (event, uid) {
@@ -162,7 +186,19 @@
 
                 if (quarantine) {
                     if (!window.confirm(this.env.mailfolderaccess_delete_notice)) return false;
-                    return this.move_messages(quarantine, event, uid ? [uid] : null);
+
+                    this._mailfolderaccess_delete_toast_pending = true;
+                    window.clearTimeout(this._mailfolderaccess_delete_toast_timeout);
+                    this._mailfolderaccess_delete_toast_timeout = window.setTimeout(function () {
+                        rcmail._mailfolderaccess_delete_toast_pending = false;
+                    }, Math.max(30000, (Number(rcmail.env.request_timeout) || 30) * 1000));
+
+                    var result = this.move_messages(quarantine, event, uid ? [uid] : null);
+                    if (result === false) {
+                        this._mailfolderaccess_delete_toast_pending = false;
+                        window.clearTimeout(this._mailfolderaccess_delete_toast_timeout);
+                    }
+                    return result;
                 }
 
                 if (typeof this.is_multifolder_listing === 'function' &&

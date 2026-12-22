@@ -20,6 +20,7 @@ Para o usuário, a ação continua sendo apresentada como exclusão. A mensagem 
 ## Retenção e exclusão
 
 - Se o usuário confirmar **Apagar** em uma das quatro caixas de moderação, a mensagem vai imediatamente para sua Hide correspondente.
+- Após a confirmação, o webmail deve exibir **“Mensagem(s) excluída(s) com sucesso”**. A confirmação não deve informar que a mensagem foi movida.
 - Mensagens que permanecerem nas quatro caixas de moderação por mais de 30 dias também são movidas para a Hide correspondente.
 - Nenhuma mensagem pode ser apagada pelo sistema. Não deve existir expurgo automático, tarefa agendada de exclusão ou limpeza por sessão.
 - A exclusão manual deve ficar indisponível dentro da Hide e ser bloqueada no servidor.

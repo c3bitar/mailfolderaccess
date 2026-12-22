@@ -8,6 +8,8 @@ Na primeira sessão, o plugin cria pastas ausentes, assina as quatro pastas prin
 
 Ao apagar uma mensagem em **Indesejados**, **Spam**, **Phishing** ou na lixeira padrão do Roundcube, o Roundcube pede confirmação e move a mensagem para a pasta reservada correspondente. O aviso ao usuário informa que a mensagem foi excluída permanentemente; a cópia de moderação permanece disponível para recuperação administrativa.
 
+Depois da confirmação, a interface mostra **“Mensagem(s) excluída(s) com sucesso”**. Ela não mostra o aviso padrão de movimentação, embora a operação interna preserve a mensagem na Hide correspondente.
+
 Mensagens que permanecerem em **Indesejados**, **Spam**, **Phishing** ou na lixeira padrão por mais de 30 dias são movidas para a Hide correspondente. A verificação acontece na primeira requisição autenticada do dia em cada sessão Roundcube. Nenhuma mensagem é apagada pela rotina, e a Hide não oferece exclusão manual. Mensagens ficam retidas para revisão e treinamento até que um administrador confirme outro processo. Mensagens podem ser movidas somente entre pastas Hide; a recuperação exige a senha da conta.
 
 O plugin bloqueia a exclusão manual, a renomeação/exclusão das pastas moderadas e movimentos de Hide para pastas comuns, tanto nos botões como nos hooks do Roundcube. Mensagens podem ser movidas entre pastas Hide por uma conta em modo administrativo. A única forma de restaurar uma mensagem para uma pasta comum é **Recuperar da Hide**: selecione as mensagens, escolha a pasta e confirme a senha atual da conta de e-mail. A senha é comparada com a credencial cifrada já mantida na sessão Roundcube e não é gravada no `.env`.
