@@ -1,11 +1,15 @@
 <?php
 
+require_once __DIR__ . '/Moderation.php';
+
 /**
  * Roundcube plugin for the Indesejados, Spam, Phishing and Lixeira folders.
  * Hide folders are shown only to allowlisted Roundcube users in admin mode.
  */
 class mailfolderaccess extends rcube_plugin
 {
+    use MailFolderModeration;
+
     public $task = 'mail|settings';
 
     private $rc;
@@ -36,6 +40,10 @@ class mailfolderaccess extends rcube_plugin
         $this->register_action(
             'plugin.mailfolderaccess_denied',
             [$this, 'denied_action']
+        );
+        $this->register_action(
+            'plugin.mailfolderaccess_batch',
+            [$this, 'moderation_batch']
         );
         $this->add_hook('ready', [$this, 'on_ready']);
         $this->add_hook('storage_folders', [$this, 'storage_folders']);
@@ -84,12 +92,12 @@ class mailfolderaccess extends rcube_plugin
             $this->rc->get_storage()->clear_cache('mailboxes');
         }
 
-        if (!$is_admin) {
-            $this->redirect_hidden_mailbox_request();
+        if ($this->rc->user && $args['task'] === 'mail') {
+            $args = $this->route_moderation_request($args);
         }
 
-        if ($this->rc->user) {
-            $this->move_expired_moderation_messages();
+        if (!$is_admin) {
+            $this->redirect_hidden_mailbox_request();
         }
 
         return $args;
@@ -207,42 +215,17 @@ class mailfolderaccess extends rcube_plugin
         return $args;
     }
 
-    /**
-     * Quarantine deletes from the four moderated folders and protect Hide
-     * mailboxes against ordinary deletion or moves back into visible folders.
-     */
+    /** Protected deletion requests must go through the checked batch action. */
     public function message_delete($args)
     {
-        $folder = (string) ($args['folder'] ?? '');
         $delimiter = (string) $this->rc->get_storage()->get_hierarchy_delimiter();
-
-        if ($this->is_hide_folder($folder, $delimiter)) {
+        if ($this->is_protected_folder((string) ($args['folder'] ?? ''), $delimiter)) {
             $args['abort'] = true;
-            return $args;
         }
-
-        $hide = $this->hide_for_parent($folder, $delimiter);
-        if ($hide === null) {
-            return $args;
-        }
-
-        $storage = $this->rc->get_storage();
-        if (!$storage->folder_exists($hide, false)) {
-            $this->ensure_hide_folders();
-        }
-
-        // If quarantine fails, still abort the original permanent deletion.
-        $storage->move_message(
-            $args['uids'] ?? [],
-            $hide,
-            $folder
-        );
-        $args['abort'] = true;
 
         return $args;
     }
 
-    /** Server-side guard for every Roundcube move request. */
     public function message_move($args)
     {
         if ($this->recovery_move) {
@@ -252,54 +235,20 @@ class mailfolderaccess extends rcube_plugin
         $delimiter = (string) $this->rc->get_storage()->get_hierarchy_delimiter();
         $source = (string) ($args['source_folder'] ?? '');
         $target = (string) ($args['target_folder'] ?? '');
-        $source_is_hide = $this->is_hide_folder($source, $delimiter);
         $target_is_hide = $this->is_hide_folder($target, $delimiter);
 
-        if ($source_is_hide) {
+        if ($this->is_hide_folder($source, $delimiter)) {
             if (!$this->is_admin_mode() || !$target_is_hide) {
                 $args['abort'] = true;
             }
-
-            return $args;
-        }
-
-        if ($target_is_hide) {
-            $expected = $this->hide_for_parent($source, $delimiter);
-            if ($expected === null || !$this->same_folder($target, $expected)) {
-                $args['abort'] = true;
-            } elseif ($this->rc->action === 'move'
-                && ($_POST['_mailfolderaccess_delete'] ?? '') === '1'
-                && ($_POST['_mbox'] ?? null) === $source
-                && ($_POST['_target_mbox'] ?? null) === $target) {
-                // Only change the success label for this request. Roundcube
-                // still decides whether the IMAP operation succeeded.
-                $this->rc->load_language(null, [], [
-                    'messagemoved' => $this->rc->gettext('messagedeleted'),
-                ]);
-            }
-
-            return $args;
-        }
-
-        // Roundcube normally implements Delete as a move to Trash. Preserve
-        // quarantine behavior for mixed-folder searches and other clients.
-        $trash_mbox = (string) $this->rc->config->get('trash_mbox', '');
-        $is_trash_target = $this->same_folder($target, $this->configured_folders()[3])
-            || ($trash_mbox !== '' && $this->same_folder($target, $trash_mbox));
-        if ($is_trash_target) {
-            $hide = $this->hide_for_parent($source, $delimiter);
-            $moves_to_other_trash = !$this->same_folder(
-                $source,
-                $this->configured_folders()[3]
-            ) || !$this->same_folder($target, $this->configured_folders()[3]);
-            if ($hide !== null && $moves_to_other_trash) {
-                $this->rc->get_storage()->move_message(
-                    $args['uids'] ?? [],
-                    $hide,
-                    $source
-                );
+        } elseif ($target_is_hide) {
+            // Only the exact UIDs and destination approved in this PHP request.
+            if ($this->checked_move !== [$source, $target, (string) ($args['uids'] ?? '')]) {
                 $args['abort'] = true;
             }
+        } elseif ($this->is_public_moderation_folder($source)
+            && $this->same_folder($target, $this->configured_folders()[3])) {
+            $args['abort'] = true;
         }
 
         return $args;
@@ -477,66 +426,13 @@ class mailfolderaccess extends rcube_plugin
 
     private function should_deny_hide_purge($args)
     {
-        if (!in_array(($args['action'] ?? ''), ['purge', 'expunge'], true)) {
+        if (!in_array(($args['action'] ?? ''), ['purge', 'expunge', 'folder-purge', 'folder-expunge'], true)) {
             return false;
         }
 
         $delimiter = (string) $this->rc->get_storage()->get_hierarchy_delimiter();
         $folder = $_POST['_mbox'] ?? $_GET['_mbox'] ?? $this->rc->get_storage()->get_folder();
         return is_string($folder) && $this->is_hide_folder($folder, $delimiter);
-    }
-
-    /** Move messages older than 30 days from the four moderation folders to Hide. */
-    private function move_expired_moderation_messages()
-    {
-        $storage = $this->rc->get_storage();
-        if (!method_exists($storage, 'is_connected') || !$storage->is_connected()) {
-            return;
-        }
-
-        $last = (int) ($_SESSION['mailfolderaccess_last_moderation_move'] ?? 0);
-        if ($last && gmdate('Y-m-d', $last) === gmdate('Y-m-d')) {
-            return;
-        }
-
-        $delimiter = (string) $storage->get_hierarchy_delimiter();
-        $cutoff = gmdate('j-M-Y', time() - (30 * 86400));
-        $complete = true;
-
-        try {
-            foreach ($this->configured_folders() as $parent) {
-                $hide = $this->child_folder($parent, $delimiter, $this->hide_name());
-                if (!$storage->folder_exists($parent, false)) {
-                    $complete = false;
-                    continue;
-                }
-                if (!$storage->folder_exists($hide, false)) {
-                    $this->ensure_hide_folders();
-                    if (!$storage->folder_exists($hide, false)) {
-                        $complete = false;
-                        continue;
-                    }
-                }
-
-                $expired = $storage->search_once($parent, 'BEFORE ' . $cutoff);
-                if ($expired === false || $expired instanceof PEAR_Error) {
-                    $complete = false;
-                    continue;
-                }
-
-                if (is_object($expired) && method_exists($expired, 'count')
-                    && $expired->count() > 0
-                    && !$storage->move_message($expired, $hide, $parent)) {
-                    $complete = false;
-                }
-            }
-        } catch (Throwable $e) {
-            $complete = false;
-        }
-
-        if ($complete) {
-            $_SESSION['mailfolderaccess_last_moderation_move'] = time();
-        }
     }
 
     private function update_admin_mode_from_request()

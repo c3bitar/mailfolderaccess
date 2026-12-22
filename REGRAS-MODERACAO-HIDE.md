@@ -6,22 +6,24 @@ As pastas Hide são áreas internas de retenção, revisão e treinamento dos me
 
 ## Destinos das mensagens
 
-Quando o usuário confirmar **Apagar** em uma das caixas de moderação, o sistema deve mover imediatamente a mensagem para a Hide correspondente:
+Ao confirmar **Apagar**, ao esvaziar uma caixa ou na rotina de mais de 30 dias, o sistema determina o destino de cada mensagem antes de movê-la. Em Lixeira, Spam e Indesejados, o MailClassification consulta o Rspamd e verifica sinais externos. Phishing tem prioridade sobre spam.
 
-| Caixa de origem | Destino interno |
-| --- | --- |
-| Spam | Spam/Hide |
-| Indesejados | Indesejados/Hide |
-| Phishing | Phishing/Hide |
-| Lixeira padrão do Roundcube (IMAP `Trash`, exibida como Lixeira) | `Trash.Hide` (exibida como Lixeira/Hide) |
+| Origem | Phishing externo | Apenas spam externo | Sem ambos |
+| --- | --- | --- | --- |
+| Lixeira padrão (`Trash`) | Phishing/Hide | Trash/Hide | Trash/Hide |
+| Spam | Phishing/Hide | Spam/Hide | Spam/Hide |
+| Indesejados | Phishing/Hide | Spam/Hide | Indesejados/Hide |
+| Phishing | Phishing/Hide | Phishing/Hide | Phishing/Hide |
+
+Phishing segue diretamente para sua própria Hide. Nas outras três caixas, falha, indisponibilidade ou verificação incompleta mantém a mensagem na origem. O resultado de uma mensagem não pode ser aplicado às demais. O sistema nunca usa uma Hide como origem para esta rotina.
 
 Para o usuário, a ação continua sendo apresentada como exclusão. A mensagem sai da caixa de origem e fica retida para revisão e recuperação administrativa.
 
 ## Retenção e exclusão
 
-- Se o usuário confirmar **Apagar** em uma das quatro caixas de moderação, a mensagem vai imediatamente para sua Hide correspondente.
+- Ao confirmar **Apagar**, o processamento começa imediatamente e segue a tabela de destinos.
 - Após a confirmação, o webmail deve exibir **“Mensagem(s) excluída(s) com sucesso”**. A confirmação não deve informar que a mensagem foi movida.
-- Mensagens que permanecerem nas quatro caixas de moderação por mais de 30 dias também são movidas para a Hide correspondente.
+- A rotina diária usa a data interna IMAP e aplica a mesma tabela às mensagens com mais de 30 dias. A data de envio declarada no cabeçalho não determina a idade.
 - Nenhuma mensagem pode ser apagada pelo sistema. Não deve existir expurgo automático, tarefa agendada de exclusão ou limpeza por sessão.
 - A exclusão manual deve ficar indisponível dentro da Hide e ser bloqueada no servidor.
 - Mensagens na Hide permanecem para revisão e treinamento até uma futura regra de remoção ser confirmada. Recuperar uma mensagem é uma movimentação para outra pasta, não uma exclusão.
@@ -37,7 +39,3 @@ Para o usuário, a ação continua sendo apresentada como exclusão. A mensagem 
 ## Escopo
 
 As regras de retenção da Hide não devem ser misturadas com a limpeza de Caixa de entrada, Enviados ou outras pastas comuns do usuário.
-
-## Estado da implementação
-
-Estas regras funcionais estão confirmadas. A correção deve remover o expurgo da Hide, mover mensagens com mais de 30 dias das quatro caixas de moderação para a Hide correspondente e bloquear qualquer exclusão dentro da Hide.

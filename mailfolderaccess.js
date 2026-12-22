@@ -150,14 +150,28 @@
     function installGuards() {
         if (rcmail._mailfolderaccess_guards) return;
 
-        // Roundcube builds the move request synchronously and translates its
-        // confirmation on the server. Mark only the request made by Delete.
-        var deleteTarget = null;
-        rcmail.addEventListener('requestmove', function (data) {
-            if (deleteTarget && data._target_mbox === deleteTarget) {
-                data._mailfolderaccess_delete = '1';
+        function runBatch(data, automatic) {
+            var lock = automatic ? false : rcmail.set_busy(true, 'deletingmessage');
+            rcmail.http_post('plugin.mailfolderaccess_batch', data, lock);
+        }
+
+        function checkExpiry() {
+            if (rcmail.env.task === 'mail' && rcmail.env.mailfolderaccess_check_expiry &&
+                !rcmail.is_framed()) {
+                rcmail.env.mailfolderaccess_check_expiry = false;
+                runBatch({_expiry: '1'}, true);
+            }
+        }
+        rcmail.addEventListener('plugin.mailfolderaccess_more', function (data) {
+            runBatch({_batch: data.batch}, data.automatic);
+        });
+        rcmail.addEventListener('plugin.mailfolderaccess_changed', function (folders) {
+            if (rcmail.message_list && folders.indexOf(rcmail.env.mailbox) !== -1) {
+                rcmail.refresh_list();
             }
         });
+        rcmail.addEventListener('responseafter', checkExpiry);
+        checkExpiry();
 
         var originalDelete = rcmail.delete_messages;
         if (typeof originalDelete === 'function') {
@@ -172,12 +186,10 @@
                 if (quarantine) {
                     if (!window.confirm(this.env.mailfolderaccess_delete_notice)) return false;
 
-                    deleteTarget = quarantine;
-                    try {
-                        return this.move_messages(quarantine, event, uid ? [uid] : null);
-                    } finally {
-                        deleteTarget = null;
-                    }
+                    var data = this.selection_post_data(uid ? {_uid: [uid]} : {});
+                    if (!data._uid) return false;
+                    this.http_post('plugin.mailfolderaccess_remove', data, this.set_busy(true, 'deletingmessage'));
+                    return true;
                 }
 
                 if (typeof this.is_multifolder_listing === 'function' &&

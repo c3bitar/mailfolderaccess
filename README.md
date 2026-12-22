@@ -6,11 +6,18 @@ Na primeira sessão, o plugin cria pastas ausentes, assina as quatro pastas prin
 
 ## Moderação e retenção
 
-Ao apagar uma mensagem em **Indesejados**, **Spam**, **Phishing** ou na lixeira padrão do Roundcube, o Roundcube pede confirmação e move a mensagem para a pasta reservada correspondente. O aviso ao usuário informa que a mensagem foi excluída permanentemente; a cópia de moderação permanece disponível para recuperação administrativa.
+Ao apagar uma mensagem nas caixas de moderação, o Roundcube pede confirmação. Antes de movê-la, o MailFolderAccess solicita ao MailClassification uma nova verificação externa em Indesejados, Spam e na Lixeira padrão. O mesmo fluxo atende à seleção em lote, ao esvaziamento e à rotina de 30 dias.
 
-Depois da confirmação, a interface mostra **“Mensagem(s) excluída(s) com sucesso”**. Ela não mostra o aviso padrão de movimentação, embora a operação interna preserve a mensagem na Hide correspondente.
+- Phishing externo em qualquer uma dessas três caixas leva a mensagem para `Phishing.Hide`.
+- Spam externo em Indesejados leva a mensagem para `Spam.Hide` se não houver phishing externo.
+- Sem esses desvios, o destino é a Hide da origem. Em Phishing o destino é sempre `Phishing.Hide`.
+- Sem resultado completo a mensagem permanece na origem. A ação manual mostra um erro. A rotina por idade volta a tentar em nova requisição após cinco minutos.
 
-Mensagens que permanecerem em **Indesejados**, **Spam**, **Phishing** ou na lixeira padrão por mais de 30 dias são movidas para a Hide correspondente. A verificação acontece na primeira requisição autenticada do dia em cada sessão Roundcube. Nenhuma mensagem é apagada pela rotina, e a Hide não oferece exclusão manual. Mensagens ficam retidas para revisão e treinamento até que um administrador confirme outro processo. Mensagens podem ser movidas somente entre pastas Hide; a recuperação exige a senha da conta.
+Instale o [MailClassification](https://github.com/c3bitar/mailclassification) com o hook `mailclassification_external_check`, PHP cURL e `mailclassification_rspamd_endpoint` configurado no Roundcube. Consulte [as regras de moderação](REGRAS-MODERACAO-HIDE.md).
+
+Ao concluir a exclusão manual com sucesso, a interface mostra **“Mensagem(s) excluída(s) com sucesso”**.
+
+Na primeira abertura ou atualização diária do correio em cada sessão, o webmail processa em segundo plano as mensagens com mais de 30 dias de acordo com a data interna IMAP. A rotina usa `BEFORE` e o corte diário em UTC. Cada lote consulta até quatro mensagens por vez. A rotina não apaga mensagens. As pastas Hide mantêm as mensagens para revisão e treinamento. A movimentação entre Hide exige o modo administrativo e a recuperação para uma pasta comum exige também a senha da conta.
 
 O plugin bloqueia a exclusão manual, a renomeação/exclusão das pastas moderadas e movimentos de Hide para pastas comuns, tanto nos botões como nos hooks do Roundcube. Mensagens podem ser movidas entre pastas Hide por uma conta em modo administrativo. A única forma de restaurar uma mensagem para uma pasta comum é **Recuperar da Hide**: selecione as mensagens, escolha a pasta e confirme a senha atual da conta de e-mail. A senha é comparada com a credencial cifrada já mantida na sessão Roundcube e não é gravada no `.env`.
 

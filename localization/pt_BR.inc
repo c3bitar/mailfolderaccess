@@ -11,6 +11,7 @@ $labels = [
     'recover_password_prompt' => 'Confirme a senha da conta de e-mail para recuperar as mensagens selecionadas:',
     'recover_confirm' => 'Confirmar e recuperar',
     'cancel' => 'Cancelar',
+    'moderation_incomplete' => 'Não foi possível concluir a verificação de todas as mensagens. Confira a lista e tente novamente.',
     'recovered' => 'Mensagens recuperadas para a pasta escolhida.',
     'recovery_denied' => 'Recuperação negada. Confirme a senha da conta e escolha uma pasta válida.',
     'recovery_failed' => 'Não foi possível recuperar as mensagens.',

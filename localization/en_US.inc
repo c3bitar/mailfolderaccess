@@ -11,6 +11,7 @@ $labels = [
     'recover_password_prompt' => 'Confirm the email account password to recover the selected messages:',
     'recover_confirm' => 'Confirm and recover',
     'cancel' => 'Cancel',
+    'moderation_incomplete' => 'Some messages could not be checked or removed. Review the list and try again.',
     'recovered' => 'Messages were recovered to the selected folder.',
     'recovery_denied' => 'Recovery denied. Confirm the account password and choose a valid folder.',
     'recovery_failed' => 'The messages could not be recovered.',
