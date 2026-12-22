@@ -103,14 +103,30 @@ class mailfolderaccess extends rcube_plugin
         $folders = isset($args['folders']) && is_array($args['folders'])
             ? $args['folders']
             : [];
+        $root = (string) ($args['root'] ?? '');
+        $name = (string) ($args['name'] ?? '*');
+        $mode = strtoupper((string) ($args['mode'] ?? 'LIST'));
+
+        // Roundcube calls this hook before it has a folder list. Preserve the
+        // subscribed list for LSUB and the full list for LIST; starting from
+        // an empty array here would hide ordinary folders such as Sent.
+        if (!$folders) {
+            try {
+                $folders = $mode === 'LSUB'
+                    ? $storage->list_folders_subscribed_direct($root, $name)
+                    : $storage->list_folders_direct($root, $name);
+            } catch (Throwable $e) {
+                $folders = [];
+            }
+        }
 
         // A direct LIST includes folders the user did not subscribe to. This
         // lets the plugin show the configured mailboxes without changing the
         // account's subscription settings.
         try {
             $direct = $storage->list_folders_direct(
-                (string) ($args['root'] ?? ''),
-                (string) ($args['name'] ?? '*')
+                $root,
+                $name
             );
         } catch (Throwable $e) {
             $direct = [];
