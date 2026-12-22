@@ -60,9 +60,13 @@
     }
 
     function updateRecoveryButton() {
+        var inHide = currentFolderIsHide();
         var button = document.querySelector('.mailfolderaccess-recover');
         var visible = !!(button && rcmail.env.mailfolderaccess_admin_mode &&
-            currentFolderIsHide());
+            inHide);
+
+        document.body.classList.toggle('mailfolderaccess-hide-active', inHide);
+        rcmail.enable_command('delete', 'purge', 'expunge', !inHide);
 
         if (button) {
             button.classList.toggle('mailfolderaccess-visible', visible);
@@ -153,7 +157,6 @@
                 var quarantine = hideFor(source);
 
                 if (isHide(source)) {
-                    window.alert(this.env.mailfolderaccess_hide_operation_denied);
                     return false;
                 }
 

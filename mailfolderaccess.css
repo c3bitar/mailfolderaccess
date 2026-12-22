@@ -15,6 +15,15 @@
     display: inline-flex !important;
 }
 
+body.mailfolderaccess-hide-active #toolbar .button.delete,
+body.mailfolderaccess-hide-active #toolbar .button.purge,
+body.mailfolderaccess-hide-active #toolbar .button.expunge,
+body.mailfolderaccess-hide-active .toolbar .button.delete,
+body.mailfolderaccess-hide-active .toolbar .button.purge,
+body.mailfolderaccess-hide-active .toolbar .button.expunge {
+    display: none !important;
+}
+
 .mailfolderaccess-password-dialog {
     width: min(28rem, calc(100vw - 2rem));
     max-width: none;
