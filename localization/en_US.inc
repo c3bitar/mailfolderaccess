@@ -3,10 +3,10 @@
 $labels = [
     'pluginname' => 'Webmail folder access',
     'recover' => 'Recover from Hide',
-    'moderation_notice' => 'This mailbox moderates unwanted email. Deleted messages can only be recovered by an administrator.',
+    'moderation_notice' => 'This mailbox moderates unwanted email. Deleting a message permanently deletes it.',
     'hide_notice' => 'This is a private moderation folder. Messages are kept here until recovered. They can only be moved between Hide folders; use Recover and confirm the email account password to restore a message.',
-    'delete_notice' => 'This mailbox moderates unwanted email. Deleting removes the message from this mailbox. Continue?',
-    'mixed_delete_notice' => 'The selection may include moderated messages. Deleting removes those messages from their mailboxes. Continue?',
+    'delete_notice' => 'This mailbox moderates unwanted email. Deleting the message permanently deletes it. Continue?',
+    'mixed_delete_notice' => 'The selection may include moderated messages. Deleting those messages permanently deletes them. Continue?',
     'recover_prompt' => 'Choose a destination folder for the recovered message.',
     'recover_password_prompt' => 'Confirm the email account password to recover the selected messages:',
     'recover_confirm' => 'Confirm and recover',
