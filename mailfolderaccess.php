@@ -67,9 +67,9 @@ class mailfolderaccess extends rcube_plugin
                 . implode("\0", $this->configured_folders()) . "\0"
                 . $this->hide_name()
         );
-        if ($this->rc->session->get('mailfolderaccess_folders_ready') !== $folder_key
+        if (($_SESSION['mailfolderaccess_folders_ready'] ?? null) !== $folder_key
             && $this->ensure_hide_folders()) {
-            $this->rc->session->set('mailfolderaccess_folders_ready', $folder_key);
+            $_SESSION['mailfolderaccess_folders_ready'] = $folder_key;
         }
 
         $this->set_client_environment($is_admin);
@@ -466,7 +466,7 @@ class mailfolderaccess extends rcube_plugin
 
     private function purge_expired_hide_messages()
     {
-        $last = (int) $this->rc->session->get('mailfolderaccess_last_purge');
+        $last = (int) ($_SESSION['mailfolderaccess_last_purge'] ?? 0);
         if ($last && gmdate('Y-m-d', $last) === gmdate('Y-m-d')) {
             return;
         }
@@ -504,7 +504,7 @@ class mailfolderaccess extends rcube_plugin
         }
 
         if ($complete) {
-            $this->rc->session->set('mailfolderaccess_last_purge', time());
+            $_SESSION['mailfolderaccess_last_purge'] = time();
         }
     }
 
@@ -519,11 +519,11 @@ class mailfolderaccess extends rcube_plugin
         $turn_off = in_array($value, ['0', 'off', 'false', 'no'], true);
 
         if ($turn_off || !$this->is_allowed_admin($login)) {
-            $this->rc->session->set('mailfolderaccess_admin', null);
+            unset($_SESSION['mailfolderaccess_admin']);
             return;
         }
 
-        $this->rc->session->set('mailfolderaccess_admin', $login);
+        $_SESSION['mailfolderaccess_admin'] = $login;
     }
 
     private function is_admin_mode()
@@ -533,7 +533,7 @@ class mailfolderaccess extends rcube_plugin
             return false;
         }
 
-        return strtolower((string) $this->rc->session->get('mailfolderaccess_admin'))
+        return strtolower((string) ($_SESSION['mailfolderaccess_admin'] ?? ''))
             === strtolower($login);
     }
 
