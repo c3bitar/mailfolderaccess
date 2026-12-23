@@ -17,7 +17,9 @@ Instale o [MailClassification](https://github.com/c3bitar/mailclassification) co
 
 Ao concluir a exclusão manual com sucesso, a interface mostra **“Mensagem(s) excluída(s) com sucesso”**.
 
-Na primeira abertura ou atualização diária do correio em cada sessão, o webmail processa em segundo plano as mensagens com mais de 30 dias de acordo com a data interna IMAP. A rotina usa `BEFORE` e o corte diário em UTC. Cada lote consulta até quatro mensagens por vez. A rotina não apaga mensagens. As pastas Hide mantêm as mensagens para revisão e treinamento. A movimentação entre Hide exige o modo administrativo e a recuperação para uma pasta comum exige também a senha do administrador que liberou o acesso.
+Na primeira abertura ou atualização diária do correio em cada sessão, o webmail processa em segundo plano as mensagens com mais de 30 dias de acordo com a data interna IMAP. A rotina usa `BEFORE` e o corte diário em UTC. Cada lote consulta até quatro mensagens por vez. A rotina não apaga mensagens. As pastas Hide mantêm as mensagens para revisão e treinamento. A movimentação manual entre Hide exige o modo administrativo e a recuperação para uma pasta comum exige também a senha do administrador que liberou o acesso.
+
+A cada 15 minutos, o MailClassification verifica as mensagens já retidas em `Trash.Hide` e `Indesejados.Hide`. Resolve primeiro o phishing para `Phishing.Hide` e depois o spam identificado externamente para `Spam.Hide`. A [regra de reclassificação](REGRAS-MODERACAO-HIDE.md) mantém essa etapa separada da exclusão manual e da rotina por idade.
 
 O plugin bloqueia a exclusão manual, a renomeação/exclusão das pastas moderadas e movimentos de Hide para pastas comuns, tanto nos botões como nos hooks do Roundcube. Mensagens podem ser movidas entre pastas Hide por uma conta em modo administrativo. A única forma de restaurar uma mensagem para uma pasta comum é **Recuperar da Hide**: selecione as mensagens, escolha a pasta e confirme de novo a senha da conta administrativa que liberou a revisão. O servidor valida a senha diretamente no IMAP a cada recuperação.
 

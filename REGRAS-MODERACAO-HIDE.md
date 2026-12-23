@@ -19,6 +19,20 @@ Phishing segue diretamente para sua própria Hide. Nas outras três caixas, falh
 
 Para o usuário, a ação continua sendo apresentada como exclusão. A mensagem sai da caixa de origem e fica retida para revisão e recuperação administrativa.
 
+## Reclassificação entre as Hide
+
+O MailClassification executa uma revisão separada a cada 15 minutos. Ela começa em `Trash.Hide` e `Indesejados.Hide` (Lixo Eletrônico), sem exigir idade mínima ou uma sessão aberta no webmail.
+
+| Prioridade | Condição | Destino na mesma conta |
+| --- | --- | --- |
+| 1 | Phishing identificado externamente, por revisão confirmada ou pelo modelo interno com pelo menos 80 pontos | `Phishing.Hide` |
+| 2 | Sem decisão de phishing e com indicador externo de spam | `Spam.Hide` |
+| 3 | Nenhum dos anteriores ou falha de verificação | Manter na origem |
+
+Quando há indicação simultânea de spam e phishing, prevalece phishing. A pontuação interna de spam isolada não autoriza a transferência. As pastas `Spam.Hide` e `Phishing.Hide` ficam fora das origens da revisão automática. A rotina não apaga mensagens, não devolve mensagens às pastas visíveis e não altera a exigência de senha para recuperação administrativa.
+
+O usuário pode classificar mensagens visíveis como Spam ou Lixo Eletrônico. Apenas o sistema atribui phishing no webmail. A movimentação manual de uma mensagem não ensina nem corrige o modelo global de phishing.
+
 ## Retenção e exclusão
 
 - Ao confirmar **Apagar**, o processamento começa imediatamente e segue a tabela de destinos.
